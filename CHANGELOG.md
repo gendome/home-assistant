@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.2 - 2026-12-11
+
+- Prompt users to reconnect Gendome when their refresh token is invalid or
+  expired, and stop retrying the rejected token.
+- Keep device state polling at 60 seconds and refresh device metadata every
+  five minutes, or sooner when a new device is detected.
+- Keep refreshing device states when the device list is temporarily unavailable.
+- After upgrading, reconnect with the same Gendome account if Home Assistant
+  prompts you to reauthenticate.
+
 ## 1.0.1 - 2026-11-10
 
 - Fully redact account identifiers and omit API request URLs and error messages
