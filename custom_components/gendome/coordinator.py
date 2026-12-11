@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import replace
+from time import monotonic
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -22,7 +23,7 @@ from .api import (
     GendomePermissionError,
     GendomeRateLimitError,
 )
-from .const import DEFAULT_SCAN_INTERVAL, DOMAIN
+from .const import DEFAULT_SCAN_INTERVAL, DEVICE_LIST_REFRESH_SECONDS, DOMAIN
 from .models import GendomeCoordinatorData, GendomeDevice, GendomeDeviceState
 
 _LOGGER = logging.getLogger(__name__)
@@ -47,26 +48,45 @@ class GendomeDataUpdateCoordinator(DataUpdateCoordinator[GendomeCoordinatorData]
         )
         self.api = api
         self._profile = None
+        self._devices: dict[str, GendomeDevice] = {}
+        self._device_list_refresh_at = 0.0
+        self._unlisted_device_ids: set[str] = set()
         self._schedules: dict[str, dict[str, Any]] = {}
 
     async def _async_setup(self) -> None:
         """一次性加载账号元数据和初始定时充电计划。"""
         try:
             self._profile = await self.api.async_get_profile()
-            devices = await self.api.async_get_devices()
+            await self._async_refresh_device_list(required=True)
         except GendomeAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except GendomeApiError as err:
             raise UpdateFailed(str(err)) from err
 
         schedule_results = await asyncio.gather(
-            *(self._async_get_schedule(device) for device in devices)
+            *(self._async_get_schedule(device) for device in self._devices.values())
         )
         self._schedules = {
             device_id: schedule
             for device_id, schedule in schedule_results
             if schedule is not None
         }
+
+    async def _async_refresh_device_list(self, *, required: bool = False) -> None:
+        """Refresh the device metadata without hiding states on transient failure."""
+        try:
+            devices = await self.api.async_get_devices()
+        except (GendomeAuthError, GendomeRateLimitError):
+            raise
+        except GendomeApiError:
+            if required:
+                raise
+            self._device_list_refresh_at = 0.0
+            _LOGGER.debug("Unable to refresh the Gendome device list", exc_info=True)
+            return
+
+        self._devices = {device.device_id: device for device in devices}
+        self._device_list_refresh_at = monotonic() + DEVICE_LIST_REFRESH_SECONDS
 
     async def _async_get_schedule(
         self, device: GendomeDevice
@@ -83,9 +103,26 @@ class GendomeDataUpdateCoordinator(DataUpdateCoordinator[GendomeCoordinatorData]
     async def _async_update_data(self) -> GendomeCoordinatorData:
         """获取设备发现元数据和全部语义化状态。"""
         try:
-            devices = await self.api.async_get_devices()
-            device_map = {device.device_id: device for device in devices}
-            states = await self.api.async_get_states(device_map)
+            list_refresh_due = monotonic() >= self._device_list_refresh_at
+            if list_refresh_due:
+                await self._async_refresh_device_list()
+            states = await self.api.async_get_states(self._devices)
+            unlisted_ids = states.keys() - self._devices.keys()
+            if unlisted_ids - self._unlisted_device_ids and not list_refresh_due:
+                await self._async_refresh_device_list()
+                # The state response omits these two fields from the device list.
+                for device_id in unlisted_ids & self._devices.keys():
+                    state = states[device_id]
+                    metadata = self._devices[device_id]
+                    states[device_id] = replace(
+                        state,
+                        device=replace(
+                            state.device,
+                            product_key=metadata.product_key,
+                            zone_id=metadata.zone_id,
+                        ),
+                    )
+            self._unlisted_device_ids = states.keys() - self._devices.keys()
         except GendomeAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except GendomeRateLimitError as err:
@@ -93,7 +130,7 @@ class GendomeDataUpdateCoordinator(DataUpdateCoordinator[GendomeCoordinatorData]
         except GendomeApiError as err:
             raise UpdateFailed(str(err)) from err
 
-        for device in devices:
+        for device in self._devices.values():
             if device.device_id not in states:
                 offline_device = replace(device, online=False)
                 states[device.device_id] = GendomeDeviceState(
