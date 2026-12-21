@@ -25,33 +25,28 @@ No refresh automation is needed.
 
 If you previously used the manual refresh button in an automation, remove that action.
 
-## User prerequisites
+## Before you start
 
-- Home Assistant 2024.8 or newer;
-- a Gendome app account linked to at least one supported device;
-- internet access from the browser and Home Assistant server to Gendome cloud
-  services.
+- Use Home Assistant 2026.12 or newer for Marketplace installation.
+- Link at least one supported device to your account in the Gendome app.
+- Make sure your browser and Home Assistant server can reach Gendome cloud services.
 
 ## Install Gendome
 
 1. In the latest version of the Home Assistant app, open **Settings → Marketplace**.
-2. Type **Gendome** in the search bar at the top of the page.
+2. Enter **Gendome** in the search bar at the top of the page.
 3. Select **⋮** next to the Gendome integration, then select **Install**.
 4. Restart Home Assistant if prompted.
 
-If you use HACS, download **Gendome** there and restart Home Assistant.
-
 ## Connect your account
 
-1. In Home Assistant, go to **Settings → Devices & services → Add integration** and select **Gendome**.
-2. Sign in with the Gendome account linked to your devices. Review the permissions and select **Allow**.
+If setup doesn't open automatically, go to **Settings → Devices & services → Add integration** and select **Gendome**.
+
+1. Sign in with the Gendome account linked to your devices.
+2. Review the permissions and select **Allow**.
 3. Return to Home Assistant to finish setup and view your devices.
 
-Manage your connection in Home Assistant. If your session expires, follow the sign-in prompt there.
-
-To use the **Scheduled charging** switch, first create a charging plan in the
-Gendome app. The integration can read and enable or disable an existing plan,
-but cannot create or edit the plan in Home Assistant.
+If your session expires, follow the sign-in prompt in Home Assistant.
 
 ## Safety behavior
 
@@ -73,8 +68,8 @@ serial number, MAC, and device IDs are redacted or masked. See
 
 ## Current limitations
 
-- Full scheduled-charging rule editing is intentionally excluded; only an
-  existing plan can be read and enabled/disabled.
+- Create or edit charging plans in the Gendome app. In Home Assistant, you can
+  view an existing plan and turn **Scheduled charging** on or off.
 - Buzzer support stays hidden until the backend returns its semantic state.
 - Storm, TOU, self-consumption, reserve SOC, forced discharge, factory reset,
   UPS protection changes, and OTA are not exposed.
