@@ -1,43 +1,32 @@
 # Troubleshooting
 
-## Authorization expired or revoked (401)
+## Sign-in required
 
-Home Assistant starts a reauthentication flow. Open the Gendome integration,
-choose **Reconfigure**, and sign in again. If reauthentication loops, confirm
-the OAuth redirect URI and refresh-token policy on the backend.
+Follow the sign-in prompt in Home Assistant. Use the Gendome account linked to
+your devices. If the prompt keeps returning, stop retrying and contact support
+with the time of the error and the message shown.
 
-## Missing permission (403)
+## Missing permissions
 
-Authorize the scope required by the entity:
+Review the permissions requested when connecting your account. Make sure
+the device is linked to that account and supports the requested feature.
 
-- device state: `device:read`, `statistics:read`;
-- AC/DC/buzzer switches: `device:control:switch`;
-- power and battery settings: `device:control:setting`;
-- schedule state/control: `scheduled_charging:read` and
-  `scheduled_charging:write`.
+## Too many requests
 
-## Rate limited (429)
-
-The coordinator honors the backend `Retry-After` response. Avoid automations
-that repeatedly write the same switch or number. The backend should also apply
-token, device-command cooldown, and HA-instance limits.
+Wait before trying again. Check for automations that repeatedly change
+the same setting.
 
 ## Device is unavailable
 
-Check the Online binary sensor and the Gendome App. Other entities become
-unavailable when the backend reports the device offline. Confirm that the
-device belongs to the authorized App user and supports the requested state key.
+Check that the device is online in the Gendome app and linked to the same
+account you used in Home Assistant.
 
 ## Command timeout or failure
 
-The integration polls the returned `commandId` for up to 30 seconds. Export
-diagnostics and correlate its masked identifier and error code with
-`iot_home_assistant_command`. Check cloud-to-device delivery, device online
-state, and whether the expected property was reported.
+Check the device state in the Gendome app before sending another command.
+If the problem persists, download diagnostics from the integration page.
 
-## State differs from the App
+## State differs from the app
 
-Press **Refresh state**, wait for the command result, then compare the batched
-`/devices/states` response with the App. Confirm data-point mappings and units,
-especially charge/discharge remaining time, charging/discharging, and firmware
-fields.
+Allow about a minute for the next automatic update, then compare the device
+state in Home Assistant with the Gendome app.
